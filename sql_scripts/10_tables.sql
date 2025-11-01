@@ -1,0 +1,73 @@
+USE matchmaker;
+
+CREATE TABLE User (
+  UserID INT AUTO_INCREMENT PRIMARY KEY,
+  FullName VARCHAR(100),
+  Email VARCHAR(100) UNIQUE,
+  PasswordHash VARCHAR(255),
+  Gender VARCHAR(20),
+  BirthDate DATE,
+  Campus VARCHAR(50),
+  Role VARCHAR(10) DEFAULT 'user',
+  IsActive BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE Trait (
+  TraitID INT AUTO_INCREMENT PRIMARY KEY,
+  TraitName VARCHAR(50)
+);
+
+CREATE TABLE Question (
+  QuestionID INT AUTO_INCREMENT PRIMARY KEY,
+  Text VARCHAR(255),
+  TraitID INT,
+  ReverseScored BOOLEAN DEFAULT FALSE,
+  FOREIGN KEY (TraitID) REFERENCES Trait(TraitID)
+);
+
+CREATE TABLE Response (
+  ResponseID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT,
+  QuestionID INT,
+  Value INT CHECK(Value BETWEEN 1 AND 5),
+  UNIQUE(UserID, QuestionID),
+  FOREIGN KEY (UserID) REFERENCES User(UserID),
+  FOREIGN KEY (QuestionID) REFERENCES Question(QuestionID)
+);
+
+CREATE TABLE UserTrait (
+  UserID INT,
+  TraitID INT,
+  Score FLOAT,
+  PRIMARY KEY (UserID, TraitID),
+  FOREIGN KEY (UserID) REFERENCES User(UserID),
+  FOREIGN KEY (TraitID) REFERENCES Trait(TraitID)
+);
+
+CREATE TABLE Preference (
+  PreferenceID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT,
+  PreferredGender VARCHAR(20),
+  PreferredAgeMin INT,
+  PreferredAgeMax INT,
+  CampusPreference VARCHAR(50),
+  FOREIGN KEY (UserID) REFERENCES User(UserID)
+);
+
+CREATE TABLE Blocklist (
+  BlockID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT,
+  BlockedUserID INT,
+  FOREIGN KEY (UserID) REFERENCES User(UserID),
+  FOREIGN KEY (BlockedUserID) REFERENCES User(UserID)
+);
+
+CREATE TABLE MatchHistory (
+  MatchID INT AUTO_INCREMENT PRIMARY KEY,
+  User1ID INT,
+  User2ID INT,
+  ViewedBy INT,
+  CompatibilityScore FLOAT,
+  FOREIGN KEY (User1ID) REFERENCES User(UserID),
+  FOREIGN KEY (User2ID) REFERENCES User(UserID)
+);
