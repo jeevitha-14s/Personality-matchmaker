@@ -56,15 +56,31 @@ def callproc(name, params):
     cur.close(); conn.close()
     return data
 
-# ---------------------------- PASSWORD HELPERS ----------------------------
-def hash_password(password):
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+def try_rerun():
+    """Call if available (some Streamlit installs lack it)."""
+    rerun = getattr(st, "experimental_rerun", None)
+    if callable(rerun):
+        try:
+            rerun()
+        except Exception:
+            # If rerun exists but fails for any reason, ignore and continue.
+            pass
 
-def check_password(password, hashed):
+
+# ---------------------------- PASSWORD HELPERS ----------------------------
+# NOTE: This stores and compares passwords in plaintext. Only use for local demo/testing.
+def hash_password(password):
+    # keep same function name so register/create flows continue to work
+    # but return the plaintext password (no hashing)
+    return password
+
+def check_password(password, stored):
+    # simple direct comparison
     try:
-        return bcrypt.checkpw(password.encode(), hashed.encode())
+        return password == stored
     except Exception:
         return False
+
 
 # ---------------------------- STREAMLIT SETUP ----------------------------
 st.set_page_config(page_title="Personality Matchmaker", layout="wide")
@@ -171,7 +187,7 @@ def find_matches():
             return
 
         for r in results:
-            st.markdown(f"**{r['FullName']}** — Similarity: {r.get('TraitSimilarity',0)}% — Shared interests: {r.get('SharedInterests',0)}")
+            st.markdown(f"**{r['FullName']}** — Similarity: {r.get('TraitSimilarity',0)}% ")
             cols = st.columns([3,1])
             with cols[1]:
                 # View
@@ -240,7 +256,15 @@ def admin_panel():
 
 # ---------------------------- USERS CRUD (Manage Data) ----------------------------
 def refresh_users_table():
-    return fetchall("SELECT UserID, FullName, Email, Role, IsActive FROM `User` ORDER BY UserID")
+    # returns a neat sequential index (SeqID) + actual UserID
+    return fetchall("""
+        SELECT
+            ROW_NUMBER() OVER (ORDER BY UserID) AS SeqID,
+            UserID, FullName, Email, Role, IsActive
+        FROM `User`
+        ORDER BY UserID
+    """)
+
 
 def manage_users_ui():
     st.header("Manage Users (CRUD)")
@@ -265,7 +289,8 @@ def manage_users_ui():
                     execute("INSERT INTO `User` (FullName, Email, PasswordHash, Role) VALUES (%s,%s,%s,%s)",
                             (c_name, c_email, hashed, c_role))
                     st.success("User created.")
-                    st.experimental_rerun()
+                    try_rerun()
+
 
     st.markdown("---")
     st.subheader("All users")
@@ -292,13 +317,15 @@ def manage_users_ui():
                     execute("UPDATE `User` SET FullName=%s, Role=%s, IsActive=%s WHERE UserID=%s",
                             (new_name, new_role, int(new_active), selected))
                     st.success("User updated.")
-                    st.experimental_rerun()
+                    try_rerun()
+
 
             if st.button("Delete user"):
                 try:
                     execute("DELETE FROM `User` WHERE UserID=%s", (selected,))
                     st.success("User deleted.")
-                    st.experimental_rerun()
+                    try_rerun()
+
                 except Exception as e:
                     st.error("Unable to delete user (foreign key constraints). See terminal for details.")
                     st.write(e)
